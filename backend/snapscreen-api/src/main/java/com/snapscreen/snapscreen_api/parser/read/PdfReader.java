@@ -1,6 +1,8 @@
 package com.snapscreen.snapscreen_api.parser.read;
 
 import com.snapscreen.snapscreen_api.model.resumeparser.TextItem;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
@@ -27,7 +29,7 @@ public class PdfReader {
      * @return List of TextItem objects with position and formatting information
      */
     public List<TextItem> extractTextFromPdf(File pdfFile) throws IOException {
-        try (PDDocument document = PDDocument.load(pdfFile)) {
+        try (PDDocument document = Loader.loadPDF(pdfFile)) {
             return extractTextFromDocument(document);
         }
     }
@@ -38,7 +40,8 @@ public class PdfReader {
      * @return List of TextItem objects with position and formatting information
      */
     public List<TextItem> extractTextFromPdf(InputStream inputStream) throws IOException {
-        try (PDDocument document = PDDocument.load(inputStream)) {
+        try (RandomAccessReadBuffer buffer = new RandomAccessReadBuffer(inputStream);
+             PDDocument document = Loader.loadPDF(buffer)) {
             return extractTextFromDocument(document);
         }
     }

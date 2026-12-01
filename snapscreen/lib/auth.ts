@@ -1,47 +1,45 @@
-import { 
-  createUserWithEmailAndPassword, 
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut as firebaseSignOut
-} from 'firebase/auth';
-import { auth, googleProvider } from './firebase';
+import { getFirebaseAuth } from "./firebase";
 
 function getAuthErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-export const createAccount = async (email: string, password: string) => {
+export async function createAccount(email: string, password: string) {
   try {
-    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-    return { user: userCredential.user, error: null };
+    const { sdk, auth } = await getFirebaseAuth();
+    const { user } = await sdk.createUserWithEmailAndPassword(auth, email, password);
+    return { user, error: null };
   } catch (error: unknown) {
     return { user: null, error: getAuthErrorMessage(error) };
   }
-};
+}
 
-export const signInWithEmail = async (email: string, password: string) => {
+export async function signInWithEmail(email: string, password: string) {
   try {
-    const userCredential = await signInWithEmailAndPassword(auth, email, password);
-    return { user: userCredential.user, error: null };
+    const { sdk, auth } = await getFirebaseAuth();
+    const { user } = await sdk.signInWithEmailAndPassword(auth, email, password);
+    return { user, error: null };
   } catch (error: unknown) {
     return { user: null, error: getAuthErrorMessage(error) };
   }
-};
+}
 
-export const signInWithGoogle = async () => {
+export async function signInWithGoogle() {
   try {
-    const userCredential = await signInWithPopup(auth, googleProvider);
-    return { user: userCredential.user, error: null };
+    const { sdk, auth } = await getFirebaseAuth();
+    const { user } = await sdk.signInWithPopup(auth, new sdk.GoogleAuthProvider());
+    return { user, error: null };
   } catch (error: unknown) {
     return { user: null, error: getAuthErrorMessage(error) };
   }
-};
+}
 
-export const signOut = async () => {
+export async function signOut() {
   try {
-    await firebaseSignOut(auth);
+    const { sdk, auth } = await getFirebaseAuth();
+    await sdk.signOut(auth);
     return { success: true, error: null };
   } catch (error: unknown) {
     return { success: false, error: getAuthErrorMessage(error) };
   }
-}; 
+}

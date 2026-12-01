@@ -37,7 +37,12 @@ public class UserController {
     }
 
     @GetMapping("/{uid}")
-    public ResponseEntity<UserRecord> getUserById(@PathVariable String uid) {
+    public ResponseEntity<UserRecord> getUserById(@PathVariable String uid, Authentication authentication) {
+        boolean admin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+        if (!uid.equals(authentication.getName()) && !admin) {
+            return ResponseEntity.notFound().build();
+        }
         try {
             UserRecord user = userService.getUserById(uid);
             return ResponseEntity.ok(user);
@@ -75,4 +80,4 @@ public class UserController {
             return ResponseEntity.badRequest().build();
         }
     }
-} 
+}

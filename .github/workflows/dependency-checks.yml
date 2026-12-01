@@ -42,3 +42,23 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Production standalone browser tests
         run: npm run test:e2e
+
+  backend:
+    name: Java backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend/snapscreen-api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/snapscreen-api/pom.xml
+      - name: Test and package without external service credentials
+        run: sh ./mvnw --batch-mode --no-transfer-progress -DexcludedGroups=integration verify

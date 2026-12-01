@@ -87,6 +87,8 @@ Response:
 GET /api/users/{uid}
 ```
 
+Available to the account owner or an administrator. Other authenticated callers receive 404.
+
 Response: Same format as Get Current User
 
 #### List All Users (Admin only)
@@ -197,6 +199,8 @@ Response:
 ```
 GET /api/resumes/url?objectKey=resumes/user-id/filename.pdf
 ```
+
+Use the object key returned for the authenticated user's current resume. The API returns 404 for any other key.
 
 Response:
 ```json

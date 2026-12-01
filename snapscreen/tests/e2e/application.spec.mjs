@@ -2,24 +2,54 @@ import { test, expect } from "@playwright/test";
 import { createRequire } from "node:module";
 import { resolve, sep } from "node:path";
 
+const sdkRoot = "https://www.gstatic.com/firebasejs/13.4.0";
+const appSdkFixture = `
+  const apps = [];
+  export const getApps = () => apps;
+  export const getApp = () => apps[0];
+  export function initializeApp(config) {
+    apps.push({ config });
+    return apps[0];
+  }
+`;
+const authSdkFixture = `
+  const auth = { user: null, listeners: new Set() };
+  export const getAuth = () => auth;
+  export class GoogleAuthProvider {}
+  export function onAuthStateChanged(auth, listener) {
+    auth.listeners.add(listener);
+    listener(auth.user);
+    return () => auth.listeners.delete(listener);
+  }
+  function update(auth, user) {
+    auth.user = user;
+    for (const listener of auth.listeners) listener(user);
+    return { user };
+  }
+  export async function signInWithEmailAndPassword(auth, email, password) {
+    if (password !== "fixture-password") throw new Error("Invalid fixture credentials");
+    return update(auth, { uid: "fixture", displayName: "Fixture account", email, photoURL: null });
+  }
+  export const createUserWithEmailAndPassword = signInWithEmailAndPassword;
+  export async function signInWithPopup(auth, provider) {
+    if (!(provider instanceof GoogleAuthProvider)) throw new Error("Unexpected provider");
+    return update(auth, { uid: "fixture", displayName: "Fixture account", email: "google@example.invalid", photoURL: null });
+  }
+  export async function signOut(auth) { update(auth, null); }
+`;
+
 test.beforeEach(async ({ context, page }) => {
   // These are local UI tests: never contact Firebase, a backend, or analytics.
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (url.hostname === "127.0.0.1" && url.port === "3117") {
       await route.continue();
-    } else if (url.hostname === "firebase.googleapis.com" && url.pathname.endsWith("/webConfig")) {
-      // Analytics initializes on page load even with the demo Firebase config.
-      // Give it a deterministic local response instead of causing a fetch error.
-      await route.fulfill({ json: { appId: "1:000000000000:web:0000000000000000000000", measurementId: "G-MIGRATIONTEST" } });
-    } else if (url.hostname === "www.googletagmanager.com" && url.pathname === "/gtag/js") {
-      await route.fulfill({ contentType: "application/javascript", body: "/* analytics disabled in UI tests */" });
-    } else if (url.hostname === "firebaseinstallations.googleapis.com" && url.pathname === "/v1/projects/demo/installations") {
-      await route.fulfill({ json: {
-        fid: route.request().postDataJSON().fid,
-        refreshToken: "synthetic-ui-test-refresh-token",
-        authToken: { token: "synthetic-ui-test-token", expiresIn: "604800s" },
-      } });
+    } else if ([`${sdkRoot}/firebase-app.js`, `${sdkRoot}/firebase-auth.js`].includes(url.href)) {
+      await route.fulfill({
+        contentType: "application/javascript",
+        headers: { "access-control-allow-origin": "*" },
+        body: url.pathname.endsWith("/firebase-app.js") ? appSdkFixture : authSdkFixture,
+      });
     } else {
       await route.abort();
     }
@@ -60,6 +90,27 @@ test("auth UI validates locally and switches between sign-up and sign-in", async
   await expect(page.getByPlaceholder("name@example.com")).toHaveValue("migration-test@example.invalid");
   await page.getByRole("link", { name: "Back to home" }).click();
   await expect(page).toHaveURL("http://127.0.0.1:3117/");
+});
+
+test("the standalone Auth integration handles a rejected and a successful email sign-in", async ({ page }) => {
+  await page.goto("/auth");
+  await page.getByRole("button", { name: "Already have an account? Sign In" }).click();
+  await page.getByPlaceholder("name@example.com").fill("fixture@example.invalid");
+  await page.getByPlaceholder("Password").fill("wrong-password");
+  await page.getByRole("button", { name: "Sign In with Email", exact: true }).click();
+  await expect(page.getByText("Invalid fixture credentials")).toBeVisible();
+  await expect(page).toHaveURL(/\/auth$/);
+  await page.getByPlaceholder("Password").fill("fixture-password");
+  await page.getByRole("button", { name: "Sign In with Email", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test("Google sign-in uses the Firebase Auth module and reaches the dashboard", async ({ page }) => {
+  const authSdk = page.waitForResponse(`${sdkRoot}/firebase-auth.js`);
+  await page.goto("/auth");
+  expect((await authSdk).status()).toBe(200);
+  await page.getByRole("button", { name: "Google", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
 });
 
 test("dashboard opens and edits the existing new-scan dialog", async ({ page }) => {

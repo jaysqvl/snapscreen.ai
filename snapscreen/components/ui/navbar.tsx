@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { User } from "firebase/auth";
+import type { AuthUser } from "@/lib/firebase";
 import { UserRound } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 interface NavbarProps {
-  user: User | null;
+  user: AuthUser | null;
   signOut: () => Promise<void>;
 }
 

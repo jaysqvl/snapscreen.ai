@@ -9,6 +9,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -48,6 +50,7 @@ public class UserControllerTest {
         when(userService.getUserById(anyString())).thenReturn(mockUser);
 
         mockMvc.perform(get("/api/users/testUserId")
+                .principal(UsernamePasswordAuthenticationToken.authenticated("testUserId", null, List.of()))
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
     }
@@ -58,8 +61,23 @@ public class UserControllerTest {
         when(userService.getUserById(anyString())).thenThrow(exception);
 
         mockMvc.perform(get("/api/users/nonExistentUser")
+                .principal(UsernamePasswordAuthenticationToken.authenticated("nonExistentUser", null, List.of()))
                 .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void usersCanReadTheirOwnRecordAndAdministratorsCanReadOtherRecords() throws Exception {
+        when(userService.getUserById("fixture")).thenReturn(mock(UserRecord.class));
+        mockMvc.perform(get("/api/users/fixture")
+                .principal(UsernamePasswordAuthenticationToken.authenticated("other-user", null, List.of())))
+                .andExpect(status().isNotFound());
+        verifyNoInteractions(userService);
+
+        mockMvc.perform(get("/api/users/fixture").principal(UsernamePasswordAuthenticationToken.authenticated(
+                "administrator", null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN")))))
+                .andExpect(status().isOk());
+        verify(userService).getUserById("fixture");
     }
 
     @Test
@@ -124,4 +142,4 @@ public class UserControllerTest {
                 .content("{\"role\":\"editor\"}"))
                 .andExpect(status().isBadRequest());
     }
-} 
+}
