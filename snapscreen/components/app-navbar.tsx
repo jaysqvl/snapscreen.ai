@@ -5,8 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { FileText, LayoutDashboard, LogIn, LineChart, Sun, Moon, Info, LogOut } from "lucide-react"
 import Link from "next/link"
 import { useState, useEffect } from "react"
-import { User } from "firebase/auth"
-import { auth } from "@/lib/firebase"
+import { observeAuth, type AuthUser } from "@/lib/firebase"
 import { signOut } from "@/lib/auth"
 import { useTheme } from "next-themes"
 import {
@@ -19,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 
 export function AppNavbar() {
-  const [user, setUser] = useState<User | null>(null)
+  const [user, setUser] = useState<AuthUser | null>(null)
   const { theme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
   
@@ -28,15 +27,7 @@ export function AppNavbar() {
     setMounted(true)
   }, [])
   
-  useEffect(() => {
-    // Set up Firebase auth state listener
-    const unsubscribe = auth.onAuthStateChanged((authUser) => {
-      setUser(authUser)
-    })
-    
-    // Clean up subscription
-    return () => unsubscribe()
-  }, [])
+  useEffect(() => observeAuth(setUser), [])
 
   const toggleTheme = () => {
     setTheme(theme === "dark" ? "light" : "dark")
@@ -129,4 +120,4 @@ export function AppNavbar() {
       </div>
     </header>
   )
-} 
+}

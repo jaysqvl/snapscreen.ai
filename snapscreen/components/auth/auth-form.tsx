@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import type { User } from "firebase/auth"
+import { useEffect, useState } from "react"
+import { getFirebaseAuth, type AuthUser } from "@/lib/firebase"
 import { useRouter } from "next/navigation"
 import { createAccount, signInWithEmail, signInWithGoogle } from "@/lib/auth"
 import { Button } from "@/components/ui/button"
@@ -32,7 +32,11 @@ export function AuthForm() {
   const [error, setError] = useState<string | null>(null)
   const [isSignUp, setIsSignUp] = useState(true)
 
-  const handleAuthSuccess = (user: User) => {
+  useEffect(() => {
+    void getFirebaseAuth().catch(() => {})
+  }, [])
+
+  const handleAuthSuccess = (user: AuthUser) => {
     // Redirect to dashboard after successful authentication
     if (user) {
       router.push("/dashboard")

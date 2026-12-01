@@ -115,8 +115,15 @@ public class ResumeController {
      * @return A pre-signed URL for accessing the resume
      */
     @GetMapping("/url")
-    public ResponseEntity<Map<String, String>> getResumeUrl(@RequestParam String objectKey) {
-        String presignedUrl = s3StorageService.getPreSignedUrl(objectKey, 60);
+    public ResponseEntity<Map<String, String>> getResumeUrl(
+            @RequestParam String objectKey, Authentication authentication) {
+        String userId = (String) authentication.getPrincipal();
+        Optional<String> ownedKey = s3StorageService.getUserResume(userId).filter(key -> key.equals(objectKey));
+        if (ownedKey.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+
+        String presignedUrl = s3StorageService.getPreSignedUrl(ownedKey.get(), 60);
         if (presignedUrl == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "Failed to generate pre-signed URL"));
         }
@@ -159,4 +166,4 @@ public class ResumeController {
                fileExtension.equals(".docx") || 
                fileExtension.equals(".txt");
     }
-} 
+}

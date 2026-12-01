@@ -8,6 +8,11 @@ import test from "node:test";
 const require = createRequire(import.meta.url);
 const lock = JSON.parse(readFileSync(new URL("../package-lock.json", import.meta.url), "utf8"));
 
+test("the browser Auth integration does not install the Firebase bundle or Firestore gRPC", () => {
+  const removed = /(?:^|\/)node_modules\/(?:firebase|@firebase\/firestore|@grpc\/grpc-js)(?:\/|$)/;
+  assert.deepEqual(Object.keys(lock.packages).filter((path) => removed.test(path)), []);
+});
+
 // Require a stable release at or above the advisory's maintained fix lines.
 function isPatched(version) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) return false;
